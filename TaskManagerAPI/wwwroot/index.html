@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Manager</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+body { background: #f0f2f5; }
+.sidebar { background: #1a237e; min-height: 100vh; color: #fff; }
+.sidebar .nav-link { color: rgba(255,255,255,.7); border-radius: 0; padding: 12px 20px; }
+.sidebar .nav-link:hover, .sidebar .nav-link.active { color: #fff; background: rgba(255,255,255,.1); }
+.sidebar .nav-link i { width: 22px; }
+.main { padding: 24px; }
+.card { border: none; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.card-header { background: #fff; border-bottom: 2px solid #eef; font-weight: 600; }
+.status-todo { background: #e3f2fd; color: #1565c0; }
+.status-inprogress { background: #fff3e0; color: #e65100; }
+.status-done { background: #e8f5e9; color: #2e7d32; }
+.badge-status { font-size: 12px; padding: 4px 12px; border-radius: 12px; font-weight: 500; }
+.login-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1a237e, #3949ab); }
+.login-card { background: #fff; border-radius: 16px; padding: 40px; width: 100%; max-width: 420px; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+.login-card h2 { color: #1a237e; font-weight: 700; }
+.login-card .subtitle { color: #666; font-size: 14px; margin-bottom: 24px; }
+.hidden { display: none !important; }
+.table-hover tbody tr { cursor: pointer; }
+.page-title { font-size: 22px; font-weight: 600; color: #1a237e; margin-bottom: 20px; }
+.empty-state { text-align: center; padding: 60px 20px; color: #999; }
+.empty-state i { font-size: 48px; margin-bottom: 12px; }
+.toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Login Page -->
+  <div id="login-page" class="login-wrapper">
+    <div class="login-card">
+      <div id="login-form">
+        <h2>Task Manager</h2>
+        <p class="subtitle">Sign in to manage your tasks</p>
+        <div id="login-error" class="alert alert-danger d-none"></div>
+        <div class="mb-3">
+          <label class="form-label">Email</label>
+          <input type="email" id="login-email" class="form-control" placeholder="e.g. admin@taskmanager.com">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Password</label>
+          <input type="password" id="login-password" class="form-control" placeholder="Enter password">
+        </div>
+        <button onclick="login()" class="btn btn-primary w-100 py-2" id="login-btn">Sign In</button>
+        <p class="text-center mt-3">
+          <a href="#" onclick="showRegister()" style="color:#1a237e">Don't have an account? Register</a>
+        </p>
+      </div>
+
+      <div id="register-form" class="hidden">
+        <h2>Create Account</h2>
+        <p class="subtitle">Register as a new employee</p>
+        <div id="register-error" class="alert alert-danger d-none"></div>
+        <div class="mb-3">
+          <label class="form-label">Name</label>
+          <input type="text" id="reg-name" class="form-control" placeholder="Your name">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Email</label>
+          <input type="email" id="reg-email" class="form-control" placeholder="email@example.com">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Password</label>
+          <input type="password" id="reg-password" class="form-control" placeholder="Min 6 characters">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Department</label>
+          <select id="reg-dept" class="form-select"></select>
+        </div>
+        <button onclick="register()" class="btn btn-primary w-100 py-2" id="register-btn">Register</button>
+        <p class="text-center mt-3">
+          <a href="#" onclick="showLoginForm()" style="color:#1a237e">Already have an account? Sign in</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- App -->
+  <div id="app-page" class="d-flex hidden">
+    <div class="sidebar p-3" style="width:240px;flex-shrink:0">
+      <h4 class="mb-4 px-2" style="font-weight:600">&#9776; TaskFlow</h4>
+      <nav class="nav flex-column">
+        <a class="nav-link active" href="#" onclick="showPage('dashboard')" data-page="dashboard">
+          <i class="bi bi-list-task"></i> Dashboard
+        </a>
+        <a class="nav-link" href="#" onclick="showPage('tasks')" data-page="tasks">
+          <i class="bi bi-check2-square"></i> Tasks
+        </a>
+        <a class="nav-link" href="#" onclick="showPage('departments')" data-page="departments">
+          <i class="bi bi-building"></i> Departments
+        </a>
+        <a class="nav-link" href="#" onclick="showPage('profile')" data-page="profile">
+          <i class="bi bi-person"></i> Profile
+        </a>
+      </nav>
+      <hr style="border-color:rgba(255,255,255,.2)">
+      <div class="px-2 small text-white-50">Signed in as <br><strong id="user-name-display"></strong></div>
+      <button onclick="logout()" class="btn btn-outline-light btn-sm w-100 mt-2">Sign Out</button>
+    </div>
+
+    <div class="main flex-grow-1" id="main-content">
+      <!-- Dashboard -->
+      <div id="page-dashboard">
+        <div class="page-title">Dashboard</div>
+        <div class="row g-3 mb-4">
+          <div class="col-md-3"><div class="card p-3 text-center"><h6>Total Tasks</h6><h2 id="stat-total">0</h2></div></div>
+          <div class="col-md-3"><div class="card p-3 text-center"><h6>To Do</h6><h2 id="stat-todo">0</h2></div></div>
+          <div class="col-md-3"><div class="card p-3 text-center"><h6>In Progress</h6><h2 id="stat-progress">0</h2></div></div>
+          <div class="col-md-3"><div class="card p-3 text-center"><h6>Done</h6><h2 id="stat-done">0</h2></div></div>
+        </div>
+        <div class="card"><div class="card-header">Recent Tasks</div>
+        <div class="table-responsive"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Title</th><th>Status</th><th>Assignee</th><th>Due</th></tr></thead><tbody id="dashboard-tasks"></tbody></table></div></div>
+      </div>
+
+      <!-- Tasks -->
+      <div id="page-tasks" class="hidden">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="page-title mb-0">Tasks</div>
+          <button class="btn btn-primary" id="btn-create-task" onclick="showTaskForm()">+ New Task</button>
+        </div>
+        <div class="card">
+          <div class="card-header d-flex gap-2 align-items-center flex-wrap">
+            <input type="text" id="filter-search" class="form-control form-control-sm" style="width:200px" placeholder="Search title..." oninput="loadTasks()">
+            <select id="filter-status" class="form-select form-select-sm" style="width:140px" onchange="loadTasks()">
+              <option value="">All Status</option>
+              <option value="Todo">To Do</option>
+              <option value="InProgress">In Progress</option>
+              <option value="Done">Done</option>
+            </select>
+            <select id="filter-dept" class="form-select form-select-sm" style="width:160px" onchange="loadTasks()">
+              <option value="">All Departments</option>
+            </select>
+            <select id="filter-sortby" class="form-select form-select-sm" style="width:120px" onchange="loadTasks()">
+              <option value="createdat">Sort: Created</option>
+              <option value="duedate">Sort: Due Date</option>
+              <option value="status">Sort: Status</option>
+            </select>
+            <select id="filter-sortdir" class="form-select form-select-sm" style="width:90px" onchange="loadTasks()">
+              <option value="desc">Desc</option>
+              <option value="asc">Asc</option>
+            </select>
+          </div>
+          <div class="table-responsive"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>ID</th><th>Title</th><th>Status</th><th>Assignee</th><th>Department</th><th>Due</th><th>Actions</th></tr></thead><tbody id="tasks-tbody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- Departments -->
+      <div id="page-departments" class="hidden">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="page-title mb-0">Departments</div>
+          <button class="btn btn-primary hidden" id="btn-create-dept" onclick="showDeptForm()">+ Add Department</button>
+        </div>
+        <div class="card"><div class="table-responsive"><table class="table mb-0"><thead class="table-light"><tr><th>ID</th><th>Name</th><th>Created</th></tr></thead><tbody id="depts-tbody"></tbody></table></div></div>
+      </div>
+
+      <!-- Profile -->
+      <div id="page-profile" class="hidden">
+        <div class="page-title">Profile</div>
+        <div class="card p-4" style="max-width:500px">
+          <p><strong>Name:</strong> <span id="prof-name"></span></p>
+          <p><strong>Email:</strong> <span id="prof-email"></span></p>
+          <p><strong>Role:</strong> <span id="prof-role"></span></p>
+          <p><strong>Department:</strong> <span id="prof-dept"></span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Task Form Modal -->
+<div class="modal fade" id="taskModal" tabindex="-1">
+<div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="taskModalTitle">New Task</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div id="task-form-error" class="alert alert-danger d-none"></div>
+    <div class="mb-3"><label class="form-label">Title *</label><input id="task-title" class="form-control" maxlength="200"></div>
+    <div class="mb-3"><label class="form-label">Description</label><textarea id="task-desc" class="form-control" rows="3" maxlength="1000"></textarea></div>
+    <div class="mb-3"><label class="form-label">Status</label><select id="task-status" class="form-select"><option value="Todo">To Do</option><option value="InProgress">In Progress</option><option value="Done">Done</option></select></div>
+    <div class="mb-3"><label class="form-label">Due Date</label><input id="task-due" type="date" class="form-control"></div>
+    <div class="mb-3" id="task-assignee-group"><label class="form-label">Assign to</label><select id="task-assignee" class="form-select"><option value="">Unassigned</option></select></div>
+    <div class="mb-3"><label class="form-label">Department</label><select id="task-dept" class="form-select"><option value="">None</option></select></div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+    <button class="btn btn-primary" onclick="saveTask()" id="save-task-btn">Save</button>
+  </div>
+</div></div></div>
+
+<!-- Dept Form Modal -->
+<div class="modal fade" id="deptModal" tabindex="-1">
+<div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title">New Department</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="mb-3"><label class="form-label">Department Name *</label><input id="dept-name" class="form-control"></div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+    <button class="btn btn-primary" onclick="saveDept()">Save</button>
+  </div>
+</div></div></div>
+
+<!-- Toast -->
+<div class="toast-container" id="toast-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ─── STATE ──────────────────────────────────────────────────────────
+let API_BASE = '';
+let token = localStorage.getItem('token');
+let currentUser = null;
+let editingTaskId = null;
+let allUsers = [];
+let allDepts = [];
+
+// ─── REGISTER ────────────────────────────────────────────────────────
+function showRegister() {
+  document.getElementById('login-form').classList.add('hidden');
+  document.getElementById('register-form').classList.remove('hidden');
+  document.getElementById('register-error').classList.add('d-none');
+  loadDeptDropdown();
+}
+
+function showLoginForm() {
+  document.getElementById('register-form').classList.add('hidden');
+  document.getElementById('login-form').classList.remove('hidden');
+  document.getElementById('login-error').classList.add('d-none');
+}
+
+async function loadDeptDropdown() {
+  try {
+    const res = await fetch(`${API_BASE}/api/departments`);
+    if (!res.ok) return;
+    const depts = await res.json();
+    const sel = document.getElementById('reg-dept');
+    sel.innerHTML = '<option value="">No department</option>' + depts.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+  } catch(e) {}
+}
+
+async function register() {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value.trim();
+  const deptId = document.getElementById('reg-dept').value;
+  const errEl = document.getElementById('register-error');
+  errEl.classList.add('d-none');
+  if (!name || !email || !password) { errEl.textContent = 'All fields required'; errEl.classList.remove('d-none'); return; }
+  if (password.length < 6) { errEl.textContent = 'Password must be at least 6 characters'; errEl.classList.remove('d-none'); return; }
+  const btn = document.getElementById('register-btn');
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password, departmentId: deptId || null, role: 'Employee' })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || data.title || 'Registration failed');
+    toast('Account created! You can now sign in.');
+    showLoginForm();
+    document.getElementById('login-email').value = email;
+  } catch(e) { errEl.textContent = e.message; errEl.classList.remove('d-none'); }
+  finally { btn.disabled = false; }
+}
+
+// ─── INIT ───────────────────────────────────────────────────────────
+function init() {
+  if (token) {
+    try { currentUser = JSON.parse(localStorage.getItem('user')); } catch(e) {}
+    if (currentUser) showApp();
+    else { token = null; localStorage.clear(); showLogin(); }
+  } else {
+    showLogin();
+  }
+}
+
+function showLogin() {
+  document.getElementById('login-page').classList.remove('hidden');
+  document.getElementById('app-page').classList.add('hidden');
+}
+
+function showApp() {
+  document.getElementById('login-page').classList.add('hidden');
+  document.getElementById('app-page').classList.remove('hidden');
+  document.getElementById('user-name-display').textContent = currentUser.name;
+  document.querySelectorAll('.nav-link[data-page]').forEach(a => a.classList.remove('active'));
+  loadDashboard();
+  showPage('dashboard');
+  document.querySelector('.nav-link[data-page="dashboard"]').classList.add('active');
+}
+
+function showPage(name) {
+  document.querySelectorAll('[id^="page-"]').forEach(el => el.classList.add('hidden'));
+  const page = document.getElementById('page-' + name);
+  if (page) page.classList.remove('hidden');
+  document.querySelectorAll('.nav-link[data-page]').forEach(a => {
+    a.classList.toggle('active', a.dataset.page === name);
+  });
+  if (name === 'tasks') loadTasks();
+  if (name === 'departments') loadDepts();
+  if (name === 'profile') loadProfile();
+  if (name === 'dashboard') loadDashboard();
+}
+
+// ─── AUTH ───────────────────────────────────────────────────────────
+async function login() {
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value.trim();
+  const btn = document.getElementById('login-btn');
+  const errEl = document.getElementById('login-error');
+  errEl.classList.add('d-none');
+  btn.disabled = true;
+  btn.textContent = 'Signing in...';
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || data.title || 'Login failed');
+    token = data.token;
+    currentUser = { name: data.name, email: data.email, role: data.role };
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(currentUser));
+    showApp();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('d-none');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Sign In';
+  }
+}
+
+function logout() {
+  token = null;
+  currentUser = null;
+  localStorage.clear();
+  showLogin();
+}
+
+function authHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  };
+}
+
+// ─── API HELPERS ────────────────────────────────────────────────────
+async function api(path, opts = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...opts,
+    headers: { ...authHeaders(), ...opts.headers }
+  });
+  if (res.status === 401) { logout(); throw new Error('Session expired'); }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || data.title || `Request failed (${res.status})`);
+  }
+  if (res.status === 204 || res.headers.get('content-length') === '0') return null;
+  return res.json();
+}
+
+function toast(msg, type = 'success') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast align-items-center text-bg-${type} border-0 show`;
+  el.role = 'alert';
+  el.innerHTML = `<div class="d-flex"><div class="toast-body">${msg}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+  container.appendChild(el);
+  setTimeout(() => { el.remove(); }, 3000);
+}
+
+// ─── DASHBOARD ──────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const tasks = await api('/api/tasks');
+    const total = tasks.length;
+    const todo = tasks.filter(t => t.status === 'Todo').length;
+    const prog = tasks.filter(t => t.status === 'InProgress').length;
+    const done = tasks.filter(t => t.status === 'Done').length;
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-todo').textContent = todo;
+    document.getElementById('stat-progress').textContent = prog;
+    document.getElementById('stat-done').textContent = done;
+    const tbody = document.getElementById('dashboard-tasks');
+    tbody.innerHTML = tasks.slice(0, 5).map(t => `<tr><td>${esc(t.title)}</td><td>${statusBadge(t.status)}</td><td>${esc(t.assignedUserName || '-')}</td><td>${t.dueDate ? t.dueDate.split('T')[0] : '-'}</td></tr>`).join('');
+  } catch(e) { toast(e.message, 'danger'); }
+}
+
+function statusBadge(s) {
+  const cls = { Todo: 'status-todo', InProgress: 'status-inprogress', Done: 'status-done' }[s] || 'secondary';
+  return `<span class="badge-status ${cls}">${s === 'InProgress' ? 'In Progress' : s}</span>`;
+}
+
+function esc(s) { return s ? String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]) : ''; }
+
+// ─── TASKS ──────────────────────────────────────────────────────────
+async function loadTasks() {
+  try {
+    const status = document.getElementById('filter-status').value;
+    const deptId = document.getElementById('filter-dept').value;
+    const search = document.getElementById('filter-search').value;
+    const sortBy = document.getElementById('filter-sortby').value;
+    const sortDir = document.getElementById('filter-sortdir').value;
+    let url = '/api/tasks?';
+    if (status) url += `status=${status}&`;
+    if (deptId) url += `departmentId=${deptId}&`;
+    if (search) url += `search=${encodeURIComponent(search)}&`;
+    if (sortBy) url += `sortBy=${sortBy}&sortDir=${sortDir}&`;
+    const tasks = await api(url);
+    const tbody = document.getElementById('tasks-tbody');
+    if (!tasks.length) {
+      tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox"></i><p>No tasks found</p></div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = tasks.map(t => `<tr>
+      <td>${t.id}</td>
+      <td>${esc(t.title)}</td>
+      <td>${statusBadge(t.status)}</td>
+      <td>${esc(t.assignedUserName || '-')}</td>
+      <td>${esc(t.departmentName || '-')}</td>
+      <td>${t.dueDate ? t.dueDate.split('T')[0] : '-'}</td>
+      <td>
+        <button class="btn btn-sm btn-outline-primary me-1" onclick="editTask(${t.id})">Edit</button>
+        ${currentUser.role === 'Admin' ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteTask(${t.id})">Del</button>` : ''}
+      </td>
+    </tr>`).join('');
+  } catch(e) { toast(e.message, 'danger'); }
+}
+
+async function showTaskForm(taskId) {
+  editingTaskId = null;
+  document.getElementById('taskModalTitle').textContent = 'New Task';
+  document.getElementById('task-title').value = '';
+  document.getElementById('task-desc').value = '';
+  document.getElementById('task-status').value = 'Todo';
+  document.getElementById('task-due').value = '';
+  document.getElementById('task-form-error').classList.add('d-none');
+  document.getElementById('save-task-btn').textContent = 'Create';
+  document.getElementById('task-assignee-group').style.display = currentUser.role === 'Admin' ? '' : 'none';
+
+  await loadDropdowns();
+  document.getElementById('task-assignee').value = '';
+  document.getElementById('task-dept').value = '';
+  new bootstrap.Modal('#taskModal').show();
+}
+
+async function editTask(id) {
+  editingTaskId = id;
+  document.getElementById('taskModalTitle').textContent = 'Edit Task';
+  document.getElementById('save-task-btn').textContent = 'Update';
+  document.getElementById('task-form-error').classList.add('d-none');
+  document.getElementById('task-assignee-group').style.display = currentUser.role === 'Admin' ? '' : 'none';
+  try {
+    const task = await api(`/api/tasks/${id}`);
+    await loadDropdowns();
+    document.getElementById('task-title').value = task.title;
+    document.getElementById('task-desc').value = task.description || '';
+    document.getElementById('task-status').value = task.status;
+    document.getElementById('task-due').value = task.dueDate ? task.dueDate.split('T')[0] : '';
+    document.getElementById('task-assignee').value = task.assignedUserName ? allUsers.find(u => u.name === task.assignedUserName)?.id || '' : '';
+    document.getElementById('task-dept').value = task.departmentName ? allDepts.find(d => d.name === task.departmentName)?.id || '' : '';
+    new bootstrap.Modal('#taskModal').show();
+  } catch(e) { toast(e.message, 'danger'); }
+}
+
+async function loadDropdowns() {
+  try {
+    const deptsRes = await fetch(`${API_BASE}/api/departments`, { headers: authHeaders() });
+    if (!deptsRes.ok) throw new Error('Failed to load departments');
+    allDepts = await deptsRes.json();
+
+    const deptSelect = document.getElementById('task-dept');
+    deptSelect.innerHTML = '<option value="">None</option>' + allDepts.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+
+    const filterDept = document.getElementById('filter-dept');
+    filterDept.innerHTML = '<option value="">All Departments</option>' + allDepts.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+
+    if (currentUser.role === 'Admin') {
+      const usersRes = await fetch(`${API_BASE}/api/auth/users`, { headers: authHeaders() });
+      if (usersRes.ok) {
+        allUsers = await usersRes.json();
+        const assignSelect = document.getElementById('task-assignee');
+        assignSelect.innerHTML = '<option value="">Unassigned</option>' + allUsers.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+      }
+    }
+  } catch(e) { console.error(e); }
+}
+
+async function saveTask() {
+  const btn = document.getElementById('save-task-btn');
+  const errEl = document.getElementById('task-form-error');
+  errEl.classList.add('d-none');
+  const title = document.getElementById('task-title').value.trim();
+  if (!title) { errEl.textContent = 'Title is required'; errEl.classList.remove('d-none'); return; }
+  btn.disabled = true;
+  try {
+    const dueVal = document.getElementById('task-due').value;
+    const body = {
+      title,
+      description: document.getElementById('task-desc').value.trim(),
+      status: document.getElementById('task-status').value,
+      dueDate: dueVal ? dueVal + 'T00:00:00' : null,
+      assignedUserId: document.getElementById('task-assignee').value || null,
+      departmentId: document.getElementById('task-dept').value || null
+    };
+    if (editingTaskId) {
+      await api(`/api/tasks/${editingTaskId}`, { method: 'PUT', body: JSON.stringify(body) });
+      toast('Task updated');
+    } else {
+      await api('/api/tasks', { method: 'POST', body: JSON.stringify(body) });
+      toast('Task created');
+    }
+    bootstrap.Modal.getInstance('#taskModal').hide();
+    loadTasks();
+    loadDashboard();
+  } catch(e) { errEl.textContent = e.message; errEl.classList.remove('d-none'); }
+  finally { btn.disabled = false; }
+}
+
+async function deleteTask(id) {
+  if (!confirm('Delete this task?')) return;
+  try {
+    await api(`/api/tasks/${id}`, { method: 'DELETE' });
+    toast('Task deleted');
+    loadTasks();
+    loadDashboard();
+  } catch(e) { toast(e.message, 'danger'); }
+}
+
+// ─── DEPARTMENTS ────────────────────────────────────────────────────
+async function loadDepts() {
+  const isAdmin = currentUser.role === 'Admin';
+  document.getElementById('btn-create-dept').classList.toggle('hidden', !isAdmin);
+  try {
+    const depts = await api('/api/departments');
+    const tbody = document.getElementById('depts-tbody');
+    tbody.innerHTML = depts.map(d => `<tr><td>${d.id}</td><td>${esc(d.name)}</td><td>${d.createdAt ? d.createdAt.split('T')[0] : '-'}</td></tr>`).join('');
+  } catch(e) { toast(e.message, 'danger'); }
+}
+
+function showDeptForm() {
+  document.getElementById('dept-name').value = '';
+  new bootstrap.Modal('#deptModal').show();
+}
+
+async function saveDept() {
+  const name = document.getElementById('dept-name').value.trim();
+  if (!name) return toast('Name is required', 'danger');
+  try {
+    await api('/api/departments', { method: 'POST', body: JSON.stringify({ name }) });
+    toast('Department created');
+    bootstrap.Modal.getInstance('#deptModal').hide();
+    loadDepts();
+    loadDropdowns();
+  } catch(e) { toast(e.message, 'danger'); }
+}
+
+// ─── PROFILE ────────────────────────────────────────────────────────
+async function loadProfile() {
+  document.getElementById('prof-name').textContent = currentUser.name;
+  document.getElementById('prof-email').textContent = currentUser.email;
+  document.getElementById('prof-role').textContent = currentUser.role;
+  document.getElementById('prof-dept').textContent = currentUser.department || '-';
+}
+
+// ─── START ──────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
